@@ -87,3 +87,10 @@ test('both teams may ban the same hero in one ranked round, not across rounds', 
   const firstPick = st.findIndex((x) => x.type === 'pick');
   assert.ok(E.blocked(st, firstPick).has('sun') && E.blocked(st, firstPick).has('masha'));
 });
+
+test('ranked ban rounds per rank: Legend 2+2, Epic 3 in one round', () => {
+  const split = (f) => [1, 2].map((r) => E.steps(f).filter((x) => x.side === 'blue' && x.round === r).length).join('+');
+  assert.equal(split('legend'), '2+2');
+  assert.equal(split('epic'), '3+0');
+  assert.equal(split('mythic'), '3+2');
+});

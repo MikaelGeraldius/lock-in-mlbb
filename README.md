@@ -14,7 +14,7 @@ Open `index.html` in a browser. It runs from disk, with no server needed.
   - With empty lists, bans and picks come from the meta alone.
 - **Lock a hero**: click a suggestion, click a portrait, or type its name and press Enter. Enter with an empty search locks the top suggestion.
 - **Fix a mistake**: Ctrl+Z, or click any filled slot to clear it and refill it.
-- **Ranked bans** are global and simultaneous: round 1 is 3 bans per team, round 2 is the rest (2 each in Mythic+), then picks start. Within a round both teams may ban the same hero, and slots can be filled in any order.
+- **Ranked bans** are global and simultaneous: Mythic+ is 3 then 2 per team, Legend 2 then 2, Epic 3 in one round, then picks start. Within a round both teams may ban the same hero, and slots can be filled in any order.
 
 ## How suggestions are scored (`src/engine.js`)
 - **Pick** = meta strength + counters to enemy picks (win-rate advantage from mlbbhub) − counters against it + filling an open lane + being in that side's hero list.

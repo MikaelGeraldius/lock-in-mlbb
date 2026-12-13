@@ -3,9 +3,10 @@
   const LANES = ['EXP', 'Jungle', 'Mid', 'Gold', 'Roam'];
 
   const FORMATS = {
-    epic: { label: 'Ranked · Epic', bans: 3, meta: 'ranked:epic' },
-    legend: { label: 'Ranked · Legend', bans: 4, meta: 'ranked:legend' },
-    mythic: { label: 'Ranked · Mythic+', bans: 5, meta: 'ranked:mythical_glory' },
+    // round1: bans per team in the first simultaneous ban round; the rest go to round 2.
+    epic: { label: 'Ranked · Epic', bans: 3, round1: 3, meta: 'ranked:epic' },
+    legend: { label: 'Ranked · Legend', bans: 4, round1: 2, meta: 'ranked:legend' },
+    mythic: { label: 'Ranked · Mythic+', bans: 5, round1: 3, meta: 'ranked:mythical_glory' },
     mpl: { label: 'MPL tournament', bans: 5, meta: 'mpl:id' },
   };
 
@@ -20,16 +21,14 @@
     ...[R, B, B, R].map((side) => ({ type: 'pick', side })),
   ];
 
-  // Ranked bans are global: both teams ban at once in round 1 (3 each), then round 2 (the rest, 2 each in Mythic+).
-  // shortcut: Legend's 4th ban is put in round 2 by the same rule; confirm the Epic/Legend split in game.
-  const RANKED_ROUND_1 = 3;
+  // Ranked bans are global: both teams ban at once in round 1, then round 2 (Mythic+ 3+2, Legend 2+2, Epic 3 in one round).
 
   function steps(format) {
     if (format === 'mpl') return MPL_ORDER.map((s) => ({ ...s, hero: null }));
-    const n = FORMATS[format].bans;
+    const { bans: n, round1 } = FORMATS[format];
     const bans = [];
     for (let i = 0; i < n; i++) {
-      const round = i < RANKED_ROUND_1 ? 1 : 2;
+      const round = i < round1 ? 1 : 2;
       bans.push({ type: 'ban', side: B, round, hero: null }, { type: 'ban', side: R, round, hero: null });
     }
     return [...bans, ...RANKED_PICKS.map((side) => ({ type: 'pick', side, hero: null }))];
