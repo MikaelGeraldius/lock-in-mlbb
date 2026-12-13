@@ -4,7 +4,7 @@
 A static website that simulates the Mobile Legends draft phase (ranked and MPL formats), suggests counter picks from enemy picks, suggests bans from both sides' hero power (falling back to meta bans), and uses meta data refreshed daily from ranked and MPL sources.
 
 ## Next Step
-Phase 6: user reviews the site in the browser; deploy (GitHub Pages) only if they want it hosted.
+None. Live and refreshing daily. Next work only on user request.
 
 ## Current Phase
 Phase 6
@@ -47,9 +47,9 @@ Phase 6
 - **Status:** complete
 
 ### Phase 6: Delivery
-- [ ] Deploy (GitHub Pages or artifact)
+- [x] Deploy: https://mikaelgeraldius.github.io/lock-in-mlbb/ (repo MikaelGeraldius/lock-in-mlbb, Actions-based Pages)
 - [x] Short README: how data refresh works, attribution
-- **Status:** in_progress
+- **Status:** complete
 
 ## File Layout (planned)
 ```

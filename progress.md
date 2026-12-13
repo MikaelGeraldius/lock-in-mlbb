@@ -13,3 +13,9 @@
 - Built: scripts/update-meta.mjs (ran OK: 133 heroes, 6 ranked brackets, 3 MPL regions, counters for all), src/engine.js, src/ui.js, index.html, styles.css, tests/engine.test.js (7/7 pass), .github/workflows/update-meta.yml, README.md, PRODUCT.md.
 - Checks: taste lint 0/0; inspect --app 0 FAIL, 2 WARN (tiny-text from 133 hero labels at 12px; panel-void above the hero-list input pinned to the column foot); impeccable detect: no findings.
 - Browser-tested: ranked + MPL full drafts, counter suggestions after enemy picks, hero-list bans, type+Enter lock, Ctrl+Z, slot clear.
+
+## Session 2026-12-13 (deploy)
+- git init (main), commit 195bdac, public repo MikaelGeraldius/lock-in-mlbb, Pages build_type=workflow.
+- Workflow now: push -> test + deploy; schedule 11:30 UTC / dispatch -> refresh meta, commit if changed, deploy.
+- First deploy run green. Live site verified: 133 heroes, 5 suggestions, no broken portraits.
+- Manual refresh run 49110046061 green: scraped 133 heroes from GitHub runner, committed 1a38761, redeployed.
