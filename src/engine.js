@@ -1,0 +1,128 @@
+// Draft order + pick/ban scoring. Plain script (works from file://) and a CommonJS module for tests.
+(function (root) {
+  const LANES = ['EXP', 'Jungle', 'Mid', 'Gold', 'Roam'];
+
+  const FORMATS = {
+    epic: { label: 'Ranked · Epic', bans: 3, meta: 'ranked:epic' },
+    legend: { label: 'Ranked · Legend', bans: 4, meta: 'ranked:legend' },
+    mythic: { label: 'Ranked · Mythic+', bans: 5, meta: 'ranked:mythical_glory' },
+    mpl: { label: 'MPL tournament', bans: 5, meta: 'mpl:id' },
+  };
+
+  const B = 'blue', R = 'red';
+  const RANKED_PICKS = [B, R, R, B, B, R, R, B, B, R]; // 1-2-2-2-2-1
+  // MPL: 3 bans each, 3 picks each, 2 bans each, 2 picks each.
+  // shortcut: phase-2 side order (Red first) follows the standard MOBA tournament draft; verify on an MPL VOD.
+  const MPL_ORDER = [
+    ...[B, R, B, R, B, R].map((side) => ({ type: 'ban', side })),
+    ...[B, R, R, B, B, R].map((side) => ({ type: 'pick', side })),
+    ...[R, B, R, B].map((side) => ({ type: 'ban', side })),
+    ...[R, B, B, R].map((side) => ({ type: 'pick', side })),
+  ];
+
+  function steps(format) {
+    if (format === 'mpl') return MPL_ORDER.map((s) => ({ ...s, hero: null }));
+    const n = FORMATS[format].bans;
+    const bans = [];
+    for (let i = 0; i < n; i++) bans.push({ type: 'ban', side: B, hero: null }, { type: 'ban', side: R, hero: null });
+    return [...bans, ...RANKED_PICKS.map((side) => ({ type: 'pick', side, hero: null }))];
+  }
+
+  const other = (side) => (side === B ? R : B);
+  const nextEmpty = (st, from = 0) => {
+    for (let i = from; i < st.length; i++) if (!st[i].hero) return i;
+    for (let i = 0; i < from; i++) if (!st[i].hero) return i;
+    return -1;
+  };
+  const taken = (st) => new Set(st.filter((s) => s.hero).map((s) => s.hero));
+  const picksOf = (st, side) => st.filter((s) => s.type === 'pick' && s.side === side && s.hero).map((s) => s.hero);
+
+  // Meta model: strength roughly -1..+1, banPressure 0..1, plus a short label for reasons.
+  function metaModel(data, key) {
+    const [kind, id] = key.split(':');
+    if (kind === 'ranked') {
+      const src = data.ranked[id] || data.ranked.all;
+      return (slug) => {
+        const s = src.stats[slug];
+        if (!s) return { strength: 0, banPressure: 0, wr: null };
+        return { strength: clamp((s.wr - 50) / 5, -1, 1), banPressure: s.br / 100, wr: s.wr, br: s.br };
+      };
+    }
+    const src = data.mpl[id];
+    return (slug) => {
+      const s = src.stats[slug];
+      if (!s || !src.games) return { strength: -0.3, banPressure: 0, wr: null };
+      const presence = (s.pick + s.ban) / src.games;
+      const wr = s.pick >= 3 ? (s.win / s.pick) * 100 : null; // under 3 games the rate is noise
+      return { strength: clamp(presence * 1.5 + (wr == null ? 0 : (wr - 50) / 25), -1, 1.5), banPressure: s.ban / src.games, wr, br: (s.ban / src.games) * 100, presence };
+    };
+  }
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const counterOf = (data, target, by) => (data.counters[target] || []).find((c) => c.slug === by);
+  const advOf = (c) => (c.adv == null ? 1.5 : c.adv);
+
+  // Greedy lane claim: each pick takes its first listed lane still free.
+  function openLanes(data, picks) {
+    const open = new Set(LANES);
+    for (const p of picks) {
+      const h = data.heroes[p];
+      const lane = h && [...h.lanes, ...h.flexLanes].find((l) => open.has(l));
+      if (lane) open.delete(lane);
+    }
+    return open;
+  }
+
+  /** Ranked suggestions for the step at `index`. pools: { blue: [slugs], red: [slugs] } */
+  function suggest(data, st, index, { metaKey, pools, names = { blue: "Blue's", red: "Red's" } }) {
+    const step = st[index];
+    if (!step) return [];
+    const side = step.side, foe = other(side);
+    const meta = metaModel(data, metaKey);
+    const gone = taken(st);
+    const ownPool = new Set(pools[side] || []), foePool = new Set(pools[foe] || []);
+    const mine = picksOf(st, side), theirs = picksOf(st, foe);
+    const open = openLanes(data, mine);
+    const name = (s) => data.heroes[s].name;
+    const out = [];
+
+    for (const slug of Object.keys(data.heroes)) {
+      if (gone.has(slug)) continue;
+      const m = meta(slug);
+      const why = [];
+      let score = 0;
+      const add = (pts, text, tone) => { score += pts; if (text) why.push({ pts, text, tone }); };
+
+      if (step.type === 'ban') {
+        if (ownPool.has(slug)) continue; // never ban your own heroes
+        if (foePool.has(slug)) add(4, `In ${names[foe]} hero list`, 'bad');
+        add(m.banPressure * 4, m.br >= 10 ? `Banned ${m.br.toFixed(0)}% of games` : '', 'meta');
+        add(m.strength * 1.5, m.wr != null && m.wr >= 52 ? `${m.wr.toFixed(1)}% win rate` : '', 'meta');
+        for (const p of mine) {
+          const c = counterOf(data, p, slug);
+          if (c) add(advOf(c) * 0.8, `Counters ${names[side]} ${name(p)}`, 'bad');
+        }
+      } else {
+        add(m.strength * 2, m.wr != null && m.wr >= 52 ? `${m.wr.toFixed(1)}% win rate` : '', 'meta');
+        for (const e of theirs) {
+          const c = counterOf(data, e, slug);
+          if (c) add(advOf(c) * 0.8, `Counters ${name(e)}${c.adv != null ? ` · +${c.adv.toFixed(1)}% WR` : ''}`, 'good');
+          const r = counterOf(data, slug, e);
+          if (r) add(-advOf(r) * 0.8, `Countered by ${name(e)}`, 'bad');
+        }
+        const h = data.heroes[slug];
+        if (h.lanes.some((l) => open.has(l))) add(1.5, '');
+        else if (h.flexLanes.some((l) => open.has(l))) add(0.5, '');
+        else add(-3, `${h.lanes.join('/')} already taken`, 'bad');
+        if (ownPool.has(slug)) add(2, `In ${names[side]} hero list`, 'good');
+      }
+      why.sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts));
+      out.push({ slug, score: +score.toFixed(2), why: why.slice(0, 3), meta: m });
+    }
+    return out.sort((a, b) => b.score - a.score);
+  }
+
+  const api = { LANES, FORMATS, steps, other, nextEmpty, taken, picksOf, openLanes, metaModel, suggest };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Engine = api;
+})(this);

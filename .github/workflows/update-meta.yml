@@ -1,0 +1,48 @@
+# Daily: refresh data/data.js from mlbbhub.com, commit it if it changed, then deploy the site to GitHub Pages.
+# On push to main: deploy only.
+name: Update meta and deploy
+on:
+  schedule:
+    - cron: "30 11 * * *" # 11:30 UTC, after mlbbhub's daily stats refresh (~10:05 UTC)
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Refresh meta
+        if: github.event_name != 'push'
+        run: node scripts/update-meta.mjs
+      - run: node --test tests/engine.test.js
+      - name: Commit data if changed
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "meta-bot"
+          git config user.email "meta-bot@users.noreply.github.com"
+          git add data/data.js
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(data): refresh meta $(date -u +%F)"
+            git push
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,15 @@
+﻿# Progress Log
+
+## Session 2026-12-13
+- Initialized planning files.
+- Researched meta sources: mlbbhub.com (ranked tier list per rank, MPL ID/PH/MY stats + drafts), Liquipedia (MPL drafts). No official Moonton API found.
+- Wrote task_plan.md (6 phases), findings.md (requirements, open questions, data model, scoring).
+- Waiting on user: hero power meaning, draft modes / sides, data source choice.
+- No code written yet.
+
+## Session 2026-12-13 (build)
+- User: mlbbhub + Liquipedia OK; plays both sides; hero power = hero list; laptop second screen; dark.
+- Liquipedia blocked (CAPTCHA). mlbbhub: /api/stats (robots-allowed), /heroes, /counter/<slug>, /mpl/{id,ph,my}/stats parsed from Next.js RSC payload.
+- Built: scripts/update-meta.mjs (ran OK: 133 heroes, 6 ranked brackets, 3 MPL regions, counters for all), src/engine.js, src/ui.js, index.html, styles.css, tests/engine.test.js (7/7 pass), .github/workflows/update-meta.yml, README.md, PRODUCT.md.
+- Checks: taste lint 0/0; inspect --app 0 FAIL, 2 WARN (tiny-text from 133 hero labels at 12px; panel-void above the hero-list input pinned to the column foot); impeccable detect: no findings.
+- Browser-tested: ranked + MPL full drafts, counter suggestions after enemy picks, hero-list bans, type+Enter lock, Ctrl+Z, slot clear.
