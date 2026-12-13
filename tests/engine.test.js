@@ -9,6 +9,7 @@ const data = {
   ranked: { all: { stats: { masha: { wr: 58, br: 40 }, freya: { wr: 50, br: 5 }, layla: { wr: 51, br: 0 }, sun: { wr: 53, br: 80 }, estes: { wr: 52, br: 2 } } } },
   mpl: { id: { games: 10, stats: { freya: { pick: 4, ban: 6, win: 3 } } } },
   counters: { masha: [{ slug: 'freya', adv: 3.4 }], freya: [], layla: [], sun: [], estes: [] },
+  synergy: { estes: [{ slug: 'layla', score: 8 }] },
 };
 const opts = (pools = { blue: [], red: [] }) => ({ metaKey: 'ranked:all', pools });
 
@@ -76,14 +77,14 @@ test('ranked bans: round 1 is 3 each, round 2 is 2 each (Mythic+)', () => {
 
 test('both teams may ban the same hero in one ranked round, not across rounds', () => {
   const st = E.steps('mythic');
-  st[0].hero = 'sun'; // blue, round 1
-  assert.ok(!E.blocked(st, 1).has('sun'), 'red round-1 ban can repeat it');
-  assert.ok(E.suggest(data, st, 1, opts()).some((r) => r.slug === 'sun'));
-  assert.ok(E.blocked(st, 2).has('sun'), 'blue cannot ban it twice');
-  const r2 = st.findIndex((x) => x.round === 2 && x.side === 'red');
-  assert.ok(E.blocked(st, r2).has('sun'), 'round 2 sees round 1 bans');
-  st[6].hero = 'masha'; // blue round 2
-  assert.ok(!E.blocked(st, 7).has('masha'));
+  const at = (side, round, n = 0) => st.map((x, i) => (x.type === 'ban' && x.side === side && x.round === round ? i : -1)).filter((i) => i >= 0)[n];
+  st[at('blue', 1)].hero = 'sun';
+  assert.ok(!E.blocked(st, at('red', 1)).has('sun'), 'red round-1 ban can repeat it');
+  assert.ok(E.suggest(data, st, at('red', 1), opts()).some((r) => r.slug === 'sun'));
+  assert.ok(E.blocked(st, at('blue', 1, 1)).has('sun'), 'blue cannot ban it twice');
+  assert.ok(E.blocked(st, at('red', 2)).has('sun'), 'round 2 sees round 1 bans');
+  st[at('blue', 2)].hero = 'masha';
+  assert.ok(!E.blocked(st, at('red', 2)).has('masha'));
   const firstPick = st.findIndex((x) => x.type === 'pick');
   assert.ok(E.blocked(st, firstPick).has('sun') && E.blocked(st, firstPick).has('masha'));
 });
@@ -93,4 +94,21 @@ test('ranked ban rounds per rank: Legend 2+2, Epic 3 in one round', () => {
   assert.equal(split('legend'), '2+2');
   assert.equal(split('epic'), '3+0');
   assert.equal(split('mythic'), '3+2');
+});
+
+test('ranked bans are entered per team: Blue x3, Red x3, Blue x2, Red x2 (Mythic+)', () => {
+  const order = E.steps('mythic').filter((x) => x.type === 'ban').map((x) => x.side[0] + x.round).join(' ');
+  assert.equal(order, 'b1 b1 b1 r1 r1 r1 b2 b2 r2 r2');
+});
+
+test('pick suggests synergy with ally picks, either direction', () => {
+  assert.equal(E.synOf(data, 'layla', 'estes'), 8);
+  const st = E.steps('mythic');
+  const i = st.findIndex((x) => x.type === 'pick'); // blue pick 1
+  st[i].hero = 'layla';
+  const blueNext = st.findIndex((x, j) => j > i && x.type === 'pick' && x.side === 'blue');
+  const estes = E.suggest(data, st, blueNext, opts()).find((r) => r.slug === 'estes');
+  assert.ok(estes.why.some((w) => w.text === 'Pairs with Layla' && w.tone === 'good'));
+  const redBanLike = E.suggest(data, st, i + 1, opts()).find((r) => r.slug === 'estes');
+  assert.ok(!redBanLike.why.some((w) => /Pairs/.test(w.text)), 'synergy is only with own allies');
 });

@@ -118,6 +118,8 @@ h1, h2, h3, p { margin: 0; }
 .slot .who b { font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slot .who small { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slot:not(.filled) .who b { color: inherit; font-weight: 400; }
+.slot .who small.pairs { color: var(--accent); }
+.slot.pick:has(.pairs) { height: 66px; }
 @media (hover: hover) and (pointer: fine) { .slot:not(.is-active):hover { background: #1c1c1c; } }
 
 .lanes { font-size: 12px; color: var(--faint); }

@@ -22,15 +22,14 @@
   ];
 
   // Ranked bans are global: both teams ban at once in round 1, then round 2 (Mythic+ 3+2, Legend 2+2, Epic 3 in one round).
-
+  // Each round is entered as Blue's bans, then Red's.
   function steps(format) {
     if (format === 'mpl') return MPL_ORDER.map((s) => ({ ...s, hero: null }));
     const { bans: n, round1 } = FORMATS[format];
     const bans = [];
-    for (let i = 0; i < n; i++) {
-      const round = i < round1 ? 1 : 2;
-      bans.push({ type: 'ban', side: B, round, hero: null }, { type: 'ban', side: R, round, hero: null });
-    }
+    for (const [round, count] of [[1, round1], [2, n - round1]])
+      for (const side of [B, R])
+        for (let i = 0; i < count; i++) bans.push({ type: 'ban', side, round, hero: null });
     return [...bans, ...RANKED_PICKS.map((side) => ({ type: 'pick', side, hero: null }))];
   }
 
@@ -74,6 +73,11 @@
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const counterOf = (data, target, by) => (data.counters[target] || []).find((c) => c.slug === by);
   const advOf = (c) => (c.adv == null ? 1.5 : c.adv);
+  // Synergy 0-10, either hero's partner list counts.
+  const synOf = (data, a, b) => {
+    const find = (x, y) => ((data.synergy || {})[x] || []).find((p) => p.slug === y)?.score || 0;
+    return Math.max(find(a, b), find(b, a));
+  };
 
   // Greedy lane claim: each pick takes its first listed lane still free.
   function openLanes(data, picks) {
@@ -115,6 +119,10 @@
           const c = counterOf(data, p, slug);
           if (c) add(advOf(c) * 0.8, `Counters ${names[side]} ${name(p)}`, 'bad');
         }
+        for (const e of theirs) {
+          const syn = synOf(data, e, slug);
+          if (syn) add((syn / 10) * 1.2, `Pairs with ${names[foe]} ${name(e)}`, 'bad');
+        }
       } else {
         add(m.strength * 2, m.wr != null && m.wr >= 52 ? `${m.wr.toFixed(1)}% win rate` : '', 'meta');
         for (const e of theirs) {
@@ -123,6 +131,10 @@
           const r = counterOf(data, slug, e);
           if (r) add(-advOf(r) * 0.8, `Countered by ${name(e)}`, 'bad');
         }
+        for (const a of mine) {
+          const syn = synOf(data, a, slug);
+          if (syn) add((syn / 10) * 2, `Pairs with ${name(a)}`, 'good');
+        }
         const h = data.heroes[slug];
         if (h.lanes.some((l) => open.has(l))) add(1.5, '');
         else if (h.flexLanes.some((l) => open.has(l))) add(0.5, '');
@@ -130,12 +142,12 @@
         if (ownPool.has(slug)) add(2, `In ${names[side]} hero list`, 'good');
       }
       why.sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts));
-      out.push({ slug, score: +score.toFixed(2), why: why.slice(0, 3), meta: m });
+      out.push({ slug, score: +score.toFixed(2), why: why.slice(0, 4), meta: m });
     }
     return out.sort((a, b) => b.score - a.score);
   }
 
-  const api = { LANES, FORMATS, steps, other, nextEmpty, taken, blocked, picksOf, openLanes, metaModel, suggest };
+  const api = { LANES, FORMATS, steps, other, nextEmpty, taken, blocked, synOf, picksOf, openLanes, metaModel, suggest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
 })(this);

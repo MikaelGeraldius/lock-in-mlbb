@@ -1,5 +1,5 @@
 // Pulls heroes, ranked stats, counters and MPL stats from mlbbhub.com and writes data/data.js.
-// Run: node scripts/update-meta.mjs   (Node 18+, ~3 min: one request every 1.2 s)
+// Run: node scripts/update-meta.mjs   (Node 18+, ~6 min: one request every 1.2 s)
 // Source rules: robots.txt allows /api/stats and pages; everything else under /api/ is off limits.
 import { writeFile, mkdir } from 'node:fs/promises';
 
@@ -69,6 +69,12 @@ async function counters(slug) {
   return { list, portraits };
 }
 
+// Curated partner list on each hero page: [{ heroSlug, synergyScore (1-10), reason }].
+async function synergies(slug) {
+  const text = rsc(await get(`/heroes/${slug}`));
+  return (arrayAfter(text, 'synergies') ?? []).map((x) => ({ slug: x.heroSlug, score: x.synergyScore }));
+}
+
 async function mpl(region) {
   const text = rsc(await get(`/mpl/${region}/stats`));
   const rows = arrayAfter(text, 'heroStats') ?? [];
@@ -107,18 +113,20 @@ async function main() {
     mplOut[region] = { label: `MPL ${label}`, season: m.season, games: m.games, stats };
   }
 
-  console.log(`counters for ${slugs.length} heroes…`);
-  const counterMap = {};
+  console.log(`counters and synergies for ${slugs.length} heroes…`);
+  const counterMap = {}, synergyMap = {};
   for (const [i, s] of slugs.entries()) {
     try {
       const c = await counters(s);
       counterMap[s] = c.list.filter((x) => H[x.slug]);
       for (const [p, url] of Object.entries(c.portraits)) if (H[p]) H[p].portrait = url;
     } catch (e) { console.warn(`  ${s}: ${e.message}`); counterMap[s] = []; }
+    try { synergyMap[s] = (await synergies(s)).filter((x) => H[x.slug] && x.slug !== s && x.score > 0); }
+    catch (e) { console.warn(`  ${s} synergy: ${e.message}`); synergyMap[s] = []; }
     if (i % 20 === 19) console.log(`  ${i + 1}/${slugs.length}`);
   }
 
-  const data = { generated: new Date().toISOString(), source: 'mlbbhub.com', heroes: H, ranked, mpl: mplOut, counters: counterMap };
+  const data = { generated: new Date().toISOString(), source: 'mlbbhub.com', heroes: H, ranked, mpl: mplOut, counters: counterMap, synergy: synergyMap };
   // Self-checks: every counter and stat points at a known hero; every hero has a portrait or is reported.
   for (const [s, list] of Object.entries(counterMap)) for (const c of list) console.assert(H[c.slug], `counter ${s}->${c.slug}`);
   const noPic = slugs.filter((s) => !H[s].portrait);
@@ -127,7 +135,9 @@ async function main() {
   await mkdir(new URL('../data/', import.meta.url), { recursive: true });
   // A .js file (not .json) so index.html also works when opened straight from disk.
   await writeFile(new URL('../data/data.js', import.meta.url), `window.MLBB = ${JSON.stringify(data)};\n`);
-  console.log(`done: ${slugs.length} heroes, ${Object.keys(ranked).length} ranked brackets, ${Object.keys(mplOut).length} MPL regions`);
+  const withSyn = Object.values(synergyMap).filter((l) => l.length).length;
+  if (withSyn < slugs.length / 2) throw new Error(`synergy found for only ${withSyn} heroes; page layout changed?`);
+  console.log(`done: ${slugs.length} heroes, ${Object.keys(ranked).length} ranked brackets, ${Object.keys(mplOut).length} MPL regions, synergy for ${withSyn}`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

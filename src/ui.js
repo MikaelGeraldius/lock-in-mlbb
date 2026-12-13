@@ -32,7 +32,14 @@
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved && E.FORMATS[saved.format] && saved.steps?.length === E.steps(saved.format).length) {
       S = { ...S, ...saved, query: '' };
-      S.steps = E.steps(S.format).map((st, i) => ({ ...st, hero: saved.steps[i].hero })); // order fields come from the engine
+      // Order fields come from the engine; carry heroes over by side and type so a changed order keeps them in place.
+      const left = [...saved.steps];
+      S.steps = E.steps(S.format).map((st) => {
+        const j = left.findIndex((o) => o && o.side === st.side && o.type === st.type);
+        const hero = j >= 0 ? left[j].hero : null;
+        if (j >= 0) left[j] = null;
+        return { ...st, hero };
+      });
     }
   } catch { /* corrupt storage: start clean */ }
   // Drop heroes that left the data set (renamed/removed) so nothing points at a missing hero.
@@ -117,9 +124,11 @@
         const threats = (D.counters[h] || []).filter((c) => !gone.has(c.slug)).slice(0, 2).map((c) => H[c.slug].name);
         sub = threats.length ? `Weak to ${threats.join(', ')}` : H[h].lanes.join(' / ');
       }
+      const allies = E.picksOf(S.steps, side).filter((o) => o !== h && E.synOf(D, o, h));
+      const pairs = allies.length ? `Pairs with ${allies.map((o) => H[o].name).join(', ')}` : '';
       return `<li><button type="button" class="slot pick ${h ? 'filled' : ''} ${active ? 'is-active' : ''}" data-slot="${i}" aria-label="${esc(h ? `${H[h].name}. Click to clear` : `${sideName(side)} pick ${n + 1}, empty`)}">
         ${h ? pic(h) : '<span class="ph"></span>'}
-        <span class="who"><b>${h ? esc(H[h].name) : active ? 'Choosing now' : `Pick ${n + 1}`}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+        <span class="who"><b>${h ? esc(H[h].name) : active ? 'Choosing now' : `Pick ${n + 1}`}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${h && pairs ? `<small class="pairs">${esc(pairs)}</small>` : ''}</span>
       </button></li>`;
     }).join('');
     const open = [...E.openLanes(D, E.picksOf(S.steps, side))];

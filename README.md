@@ -14,20 +14,20 @@ Open `index.html` in a browser. It runs from disk, with no server needed.
   - With empty lists, bans and picks come from the meta alone.
 - **Lock a hero**: click a suggestion, click a portrait, or type its name and press Enter. Enter with an empty search locks the top suggestion.
 - **Fix a mistake**: Ctrl+Z, or click any filled slot to clear it and refill it.
-- **Ranked bans** are global and simultaneous: Mythic+ is 3 then 2 per team, Legend 2 then 2, Epic 3 in one round, then picks start. Within a round both teams may ban the same hero, and slots can be filled in any order.
+- **Ranked bans** are global and simultaneous: Mythic+ is 3 then 2 per team, Legend 2 then 2, Epic 3 in one round, then picks start. Each round is entered as Blue's bans, then Red's. Within a round both teams may ban the same hero, and slots can be filled in any order.
 
 ## How suggestions are scored (`src/engine.js`)
-- **Pick** = meta strength + counters to enemy picks (win-rate advantage from mlbbhub) − counters against it + filling an open lane + being in that side's hero list.
-- **Ban** = in the other side's hero list + meta ban rate + strength + countering that side's current picks.
+- **Pick** = meta strength + counters to enemy picks (win-rate advantage from mlbbhub) − counters against it + synergy with ally picks (mlbbhub partner scores) + filling an open lane + being in that side's hero list.
+- **Ban** = in the other side's hero list + meta ban rate + strength + countering that side's current picks + pairing with the other side's picks.
 
 ## Refresh the meta
 ```
 node scripts/update-meta.mjs
 ```
-This takes about 3 minutes and pulls the following from mlbbhub.com:
+This takes about 6 minutes and pulls the following from mlbbhub.com:
 - the hero list
 - ranked stats per rank (`/api/stats`, which robots.txt allows)
-- counters per hero
+- counters and synergy partners per hero
 - MPL hero stats
 
 The result is written to `data/data.js`. `.github/workflows/update-meta.yml` runs the same script every day once the folder is pushed to GitHub.
