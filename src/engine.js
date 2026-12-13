@@ -20,11 +20,18 @@
     ...[R, B, B, R].map((side) => ({ type: 'pick', side })),
   ];
 
+  // Ranked bans are global: both teams ban at once in round 1 (3 each), then round 2 (the rest, 2 each in Mythic+).
+  // shortcut: Legend's 4th ban is put in round 2 by the same rule; confirm the Epic/Legend split in game.
+  const RANKED_ROUND_1 = 3;
+
   function steps(format) {
     if (format === 'mpl') return MPL_ORDER.map((s) => ({ ...s, hero: null }));
     const n = FORMATS[format].bans;
     const bans = [];
-    for (let i = 0; i < n; i++) bans.push({ type: 'ban', side: B, hero: null }, { type: 'ban', side: R, hero: null });
+    for (let i = 0; i < n; i++) {
+      const round = i < RANKED_ROUND_1 ? 1 : 2;
+      bans.push({ type: 'ban', side: B, round, hero: null }, { type: 'ban', side: R, round, hero: null });
+    }
     return [...bans, ...RANKED_PICKS.map((side) => ({ type: 'pick', side, hero: null }))];
   }
 
@@ -35,6 +42,13 @@
     return -1;
   };
   const taken = (st) => new Set(st.filter((s) => s.hero).map((s) => s.hero));
+  // Heroes the step at `index` cannot take. Within a simultaneous ban round the other team's bans are
+  // hidden, so both teams may ban the same hero.
+  function blocked(st, index) {
+    const me = st[index];
+    const hidden = (s) => me && me.round && s.round === me.round && s.side !== me.side;
+    return new Set(st.filter((s, i) => s.hero && i !== index && !hidden(s)).map((s) => s.hero));
+  }
   const picksOf = (st, side) => st.filter((s) => s.type === 'pick' && s.side === side && s.hero).map((s) => s.hero);
 
   // Meta model: strength roughly -1..+1, banPressure 0..1, plus a short label for reasons.
@@ -79,7 +93,7 @@
     if (!step) return [];
     const side = step.side, foe = other(side);
     const meta = metaModel(data, metaKey);
-    const gone = taken(st);
+    const gone = blocked(st, index);
     const ownPool = new Set(pools[side] || []), foePool = new Set(pools[foe] || []);
     const mine = picksOf(st, side), theirs = picksOf(st, foe);
     const open = openLanes(data, mine);
@@ -122,7 +136,7 @@
     return out.sort((a, b) => b.score - a.score);
   }
 
-  const api = { LANES, FORMATS, steps, other, nextEmpty, taken, picksOf, openLanes, metaModel, suggest };
+  const api = { LANES, FORMATS, steps, other, nextEmpty, taken, blocked, picksOf, openLanes, metaModel, suggest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
 })(this);

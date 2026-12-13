@@ -19,3 +19,4 @@
 - Workflow now: push -> test + deploy; schedule 11:30 UTC / dispatch -> refresh meta, commit if changed, deploy.
 - First deploy run green. Live site verified: 133 heroes, 5 suggestions, no broken portraits.
 - Manual refresh run 49110046061 green: scraped 133 heroes from GitHub runner, committed 1a38761, redeployed.
+- Ranked bans now two simultaneous rounds (3 each, then rest); same-round duplicate bans allowed; tests 9/9.

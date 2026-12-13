@@ -64,3 +64,26 @@ test('mpl meta model uses presence and win rate', () => {
   assert.equal(m.presence, 1);
   assert.equal(m.wr, 75);
 });
+
+test('ranked bans: round 1 is 3 each, round 2 is 2 each (Mythic+)', () => {
+  const bans = E.steps('mythic').filter((x) => x.type === 'ban');
+  for (const side of ['blue', 'red']) {
+    assert.equal(bans.filter((x) => x.side === side && x.round === 1).length, 3);
+    assert.equal(bans.filter((x) => x.side === side && x.round === 2).length, 2);
+  }
+  assert.ok(E.steps('mpl').every((x) => !x.round), 'MPL bans are sequential, not rounds');
+});
+
+test('both teams may ban the same hero in one ranked round, not across rounds', () => {
+  const st = E.steps('mythic');
+  st[0].hero = 'sun'; // blue, round 1
+  assert.ok(!E.blocked(st, 1).has('sun'), 'red round-1 ban can repeat it');
+  assert.ok(E.suggest(data, st, 1, opts()).some((r) => r.slug === 'sun'));
+  assert.ok(E.blocked(st, 2).has('sun'), 'blue cannot ban it twice');
+  const r2 = st.findIndex((x) => x.round === 2 && x.side === 'red');
+  assert.ok(E.blocked(st, r2).has('sun'), 'round 2 sees round 1 bans');
+  st[6].hero = 'masha'; // blue round 2
+  assert.ok(!E.blocked(st, 7).has('masha'));
+  const firstPick = st.findIndex((x) => x.type === 'pick');
+  assert.ok(E.blocked(st, firstPick).has('sun') && E.blocked(st, firstPick).has('masha'));
+});

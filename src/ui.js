@@ -30,7 +30,10 @@
   let S = { ...fresh('mythic'), userSide: 'blue', pools: { mine: [], enemy: [] }, role: 'All', query: '' };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved && E.FORMATS[saved.format] && saved.steps?.length === E.steps(saved.format).length) S = { ...S, ...saved, query: '' };
+    if (saved && E.FORMATS[saved.format] && saved.steps?.length === E.steps(saved.format).length) {
+      S = { ...S, ...saved, query: '' };
+      S.steps = E.steps(S.format).map((st, i) => ({ ...st, hero: saved.steps[i].hero })); // order fields come from the engine
+    }
   } catch { /* corrupt storage: start clean */ }
   // Drop heroes that left the data set (renamed/removed) so nothing points at a missing hero.
   S.steps.forEach((st) => { if (st.hero && !H[st.hero]) st.hero = null; });
@@ -48,7 +51,7 @@
 
   // ---------- actions ----------
   function lock(slug) {
-    if (S.active < 0 || !H[slug] || E.taken(S.steps).has(slug)) return;
+    if (S.active < 0 || !H[slug] || E.blocked(S.steps, S.active).has(slug)) return;
     S.steps[S.active].hero = slug;
     S.history.push(S.active);
     S.active = E.nextEmpty(S.steps, S.active + 1);
@@ -149,6 +152,12 @@
     const total = S.steps.filter((s) => s.type === st.type).length;
     const next = S.steps[E.nextEmpty(S.steps, S.active + 1)];
     h1.innerHTML = `<span class="dot" style="background:var(--${st.side})"></span>${sideName(st.side)} ${verb}${st.side === S.userSide ? ' · you' : ''}`;
+    if (st.round) {
+      const each = S.steps.filter((s) => s.round === st.round && s.side === st.side).length;
+      const rounds = Math.max(...S.steps.map((s) => s.round || 0));
+      sub.textContent = `Ban round ${st.round} of ${rounds} · both teams ban ${each} at once, enter them in any order · ${metaLabel(S.metaKey)}`;
+      return;
+    }
     sub.textContent = `${st.type === 'ban' ? 'Ban' : 'Pick'} ${n} of ${total}${next && next !== st ? ` · then ${sideName(next.side)} ${next.type === 'ban' ? 'bans' : 'picks'}` : ''} · ${metaLabel(S.metaKey)}`;
   }
 
@@ -183,7 +192,7 @@
   }
 
   function renderGrid(list) {
-    const gone = E.taken(S.steps);
+    const gone = S.active < 0 ? E.taken(S.steps) : E.blocked(S.steps, S.active);
     const top = new Set(list.slice(0, 5).map((t) => t.slug));
     const q = S.query.trim().toLowerCase();
     const shown = slugs.filter((s) => (S.role === 'All' || H[s].roles.includes(S.role)) && (!q || H[s].name.toLowerCase().includes(q)));
