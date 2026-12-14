@@ -18,7 +18,8 @@ Open `index.html` in a browser. It runs from disk, with no server needed.
 
 ## How suggestions are scored (`src/engine.js`)
 - **Pick** = meta strength + counters to enemy picks (win-rate advantage from mlbbhub) − counters against it + synergy with ally picks (mlbbhub partner scores) + filling an open lane + being in that side's hero list.
-- **Ban** = in the other side's hero list + meta ban rate + strength + countering that side's current picks + pairing with the other side's picks.
+  - **Counter risk:** while the enemy still has picks, a hero loses points for each counter that is still open (not banned or picked). Hard counters (+3% win rate or more, in a lane the enemy still needs) weigh most and show a red warning; picking such a hero anyway shows "… still open: hard counter" on its row.
+- **Ban** = in the other side's hero list + meta ban rate + strength + countering that side's current picks + hard-countering heroes in that side's own list + pairing with the other side's picks.
 
 ## Refresh the meta
 ```

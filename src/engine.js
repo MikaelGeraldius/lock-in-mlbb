@@ -90,6 +90,27 @@
     return open;
   }
 
+
+  const HARD = 3; // win-rate edge (points) that counts as a hard counter: top quarter of mlbbhub matchups
+  /**
+   * Counters of `slug` that `foe` can still pick: not banned or picked, and `foe` has pick slots left
+   * (other than `exceptIndex`). Weighted by whether the counter fits a lane `foe` still needs.
+   */
+  function openThreats(data, st, slug, foe, exceptIndex = -1) {
+    const left = st.filter((s, i) => i !== exceptIndex && s.type === 'pick' && s.side === foe && !s.hero).length;
+    if (!left) return [];
+    const gone = taken(st);
+    const foeOpen = openLanes(data, picksOf(st, foe));
+    return (data.counters[slug] || [])
+      .filter((c) => c.adv != null && !gone.has(c.slug) && c.slug !== slug)
+      .map((c) => {
+        const h = data.heroes[c.slug];
+        const fit = h.lanes.some((l) => foeOpen.has(l)) ? 1 : h.flexLanes.some((l) => foeOpen.has(l)) ? 0.6 : 0.3;
+        return { slug: c.slug, adv: c.adv, fit, hard: c.adv >= HARD && fit >= 0.6 };
+      })
+      .sort((a, b) => b.adv * b.fit - a.adv * a.fit);
+  }
+
   /** Ranked suggestions for the step at `index`. pools: { blue: [slugs], red: [slugs] } */
   function suggest(data, st, index, { metaKey, pools, names = { blue: "Blue's", red: "Red's" } }) {
     const step = st[index];
@@ -119,6 +140,11 @@
           const c = counterOf(data, p, slug);
           if (c) add(advOf(c) * 0.8, `Counters ${names[side]} ${name(p)}`, 'bad');
         }
+        for (const p of ownPool) {
+          if (gone.has(p)) continue;
+          const c = counterOf(data, p, slug);
+          if (c && c.adv >= HARD) add(c.adv * 0.4, `Hard counter to ${name(p)} (${names[side]} hero list)`, 'bad');
+        }
         for (const e of theirs) {
           const syn = synOf(data, e, slug);
           if (syn) add((syn / 10) * 1.2, `Pairs with ${names[foe]} ${name(e)}`, 'bad');
@@ -140,6 +166,15 @@
         else if (h.flexLanes.some((l) => open.has(l))) add(0.5, '');
         else add(-3, `${h.lanes.join('/')} already taken`, 'bad');
         if (ownPool.has(slug)) add(2, `In ${names[side]} hero list`, 'good');
+        // Counter risk: the enemy still has picks and a hard counter to this hero is open.
+        const threats = openThreats(data, st, slug, foe, index);
+        if (threats.length) {
+          const [top, ...rest] = threats;
+          const plays = foePool.has(top.slug) ? 1.5 : 1;
+          // Hard counters weigh fully and get a warning line; soft ones only nudge the score.
+          const pts = top.adv * top.fit * plays * (top.hard ? 0.9 : 0.4) + rest.slice(0, 3).reduce((t, c) => t + c.adv * c.fit * 0.15, 0);
+          add(-pts, top.hard ? `${name(top.slug)} still open: hard counter +${top.adv.toFixed(1)}% WR${plays > 1 ? `, in ${names[foe]} hero list` : ''}` : '', 'bad');
+        }
       }
       why.sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts));
       out.push({ slug, score: +score.toFixed(2), why: why.slice(0, 4), meta: m });
@@ -147,7 +182,7 @@
     return out.sort((a, b) => b.score - a.score);
   }
 
-  const api = { LANES, FORMATS, steps, other, nextEmpty, taken, blocked, synOf, picksOf, openLanes, metaModel, suggest };
+  const api = { LANES, FORMATS, HARD, steps, other, nextEmpty, taken, blocked, synOf, openThreats, picksOf, openLanes, metaModel, suggest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
 })(this);

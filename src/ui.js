@@ -119,16 +119,20 @@
     const pickSlots = idx('pick').map((i, n) => {
       const h = S.steps[i].hero;
       const active = i === S.active;
-      let sub = '';
+      let sub = '', danger = false;
       if (h) {
+        // A hard counter the other side can still pick is a warning; otherwise list the open counters.
+        const hard = E.openThreats(D, S.steps, h, E.other(side)).filter((t) => t.hard);
         const threats = (D.counters[h] || []).filter((c) => !gone.has(c.slug)).slice(0, 2).map((c) => H[c.slug].name);
-        sub = threats.length ? `Weak to ${threats.join(', ')}` : H[h].lanes.join(' / ');
+        danger = hard.length > 0;
+        sub = danger ? `${hard.slice(0, 2).map((t) => H[t.slug].name).join(', ')} still open: hard counter`
+          : threats.length ? `Weak to ${threats.join(', ')}` : H[h].lanes.join(' / ');
       }
       const allies = E.picksOf(S.steps, side).filter((o) => o !== h && E.synOf(D, o, h));
       const pairs = allies.length ? `Pairs with ${allies.map((o) => H[o].name).join(', ')}` : '';
       return `<li><button type="button" class="slot pick ${h ? 'filled' : ''} ${active ? 'is-active' : ''}" data-slot="${i}" aria-label="${esc(h ? `${H[h].name}. Click to clear` : `${sideName(side)} pick ${n + 1}, empty`)}">
         ${h ? pic(h) : '<span class="ph"></span>'}
-        <span class="who"><b>${h ? esc(H[h].name) : active ? 'Choosing now' : `Pick ${n + 1}`}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${h && pairs ? `<small class="pairs">${esc(pairs)}</small>` : ''}</span>
+        <span class="who"><b>${h ? esc(H[h].name) : active ? 'Choosing now' : `Pick ${n + 1}`}</b>${sub ? `<small class="${danger ? 'danger' : ''}">${esc(sub)}</small>` : ''}${h && pairs ? `<small class="pairs">${esc(pairs)}</small>` : ''}</span>
       </button></li>`;
     }).join('');
     const open = [...E.openLanes(D, E.picksOf(S.steps, side))];

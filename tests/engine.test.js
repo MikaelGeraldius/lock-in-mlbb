@@ -112,3 +112,27 @@ test('pick suggests synergy with ally picks, either direction', () => {
   const redBanLike = E.suggest(data, st, i + 1, opts()).find((r) => r.slug === 'estes');
   assert.ok(!redBanLike.why.some((w) => /Pairs/.test(w.text)), 'synergy is only with own allies');
 });
+
+test('pick is penalised when a hard counter is still open and the enemy has picks left', () => {
+  const d = {
+    heroes: { claude: hero('claude', ['Gold']), lesley: hero('lesley', ['Gold']), layla: hero('layla', ['Gold']) },
+    ranked: { all: { stats: { claude: { wr: 54, br: 0 }, lesley: { wr: 50, br: 0 }, layla: { wr: 51, br: 0 } } } },
+    counters: { claude: [{ slug: 'lesley', adv: 4.0 }], lesley: [], layla: [] },
+  };
+  const st = E.steps('mythic');
+  const first = st.findIndex((x) => x.type === 'pick'); // blue; red still has 5 picks
+  let res = E.suggest(d, st, first, opts());
+  const claude = res.find((r) => r.slug === 'claude');
+  assert.ok(claude.why.some((w) => /Lesley still open: hard counter/.test(w.text)));
+  assert.equal(res[0].slug, 'layla', 'safe pick ranks above the countered one');
+
+  st[0].hero = 'lesley'; // banned: no risk any more
+  res = E.suggest(d, st, first, opts());
+  assert.ok(!res.find((r) => r.slug === 'claude').why.some((w) => /still open/.test(w.text)));
+
+  const last = E.steps('mythic'); // red's last pick: blue has no picks left, so no risk
+  const lastIdx = last.length - 1;
+  assert.equal(last[lastIdx].side, 'red');
+  last.forEach((x, i) => { if (x.type === 'pick' && x.side === 'blue') x.hero = ['a', 'b', 'c', 'e', 'f'][i % 5]; });
+  assert.deepEqual(E.openThreats(d, last, 'claude', 'blue', lastIdx), []);
+});

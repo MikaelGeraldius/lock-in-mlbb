@@ -22,3 +22,4 @@
 - Ranked bans now two simultaneous rounds (3 each, then rest); same-round duplicate bans allowed; tests 9/9.
 - Legend bans 2+2 (user-confirmed); Epic 3 in one round; tests 10/10.
 - Ranked bans entered per team per round (B3 R3 B2 R2); synergy scraped from /heroes/<slug> (all 133), scored for picks (allies) and bans (enemy pairs), shown on cards and team rows; tests 12/12.
+- 2026-12-14: counter risk. Picks penalised for open counters (hard >= +3% WR in an open enemy lane weighs most, warning shown); bans protect own-list heroes from hard counters; team rows warn in red. Real data: Claude first pick drops to #97 with Lesley open. Tests 13/13.
